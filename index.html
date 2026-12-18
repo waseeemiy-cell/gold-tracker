@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>راصد أسعار الذهب المباشر | لحظة بلحظة</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #131a26;
+      --border: #232d42;
+      --gold: #f5b942;
+      --gold-dim: rgba(245, 185, 66, 0.14);
+      --text: #e6edf7;
+      --muted: #8b9bb4;
+      --up: #10b981;
+      --down: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container { max-width: 1150px; margin: 0 auto; }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 24px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: linear-gradient(135deg, #f5b942, #c98617);
+      display: grid; place-items: center; font-weight: bold; color: #0b0f17; font-size: 20px;
+    }
+    .brand h1 { font-size: 1.35rem; }
+    .brand p { font-size: 0.85rem; color: var(--muted); }
+
+    .status-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .live-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(16, 185, 129, 0.12);
+      color: var(--up);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      padding: 6px 12px; border-radius: 999px; font-size: 0.85rem;
+    }
+    .dot {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--up);
+      animation: pulse 1.2s infinite;
+    }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+    select, input, button {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      padding: 8px 12px; border-radius: 10px; font-size: 0.9rem; outline: none;
+    }
+    button.primary {
+      background: var(--gold); color: #0b0f17; border: none; font-weight: 600; cursor: pointer;
+    }
+
+    .grid-hero {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      transition: border-color 0.25s ease;
+    }
+    .card.flash-up { border-color: var(--up); }
+    .card.flash-down { border-color: var(--down); }
+
+    .label { color: var(--muted); font-size: 0.85rem; margin-bottom: 6px; }
+    .price-main { font-size: 2rem; font-weight: 700; color: var(--gold); direction: ltr; text-align: right; }
+    .delta { font-size: 0.85rem; margin-top: 6px; direction: ltr; text-align: right; }
+    .up { color: var(--up); }
+    .down { color: var(--down); }
+
+    .karat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .karat-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .pill { background: var(--gold-dim); color: var(--gold); padding: 2px 8px; border-radius: 6px; font-size: 0.78rem; }
+    .karat-price { font-size: 1.45rem; font-weight: 700; direction: ltr; text-align: right; }
+
+    .main-split {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 900px) { .main-split { grid-template-columns: 1fr; } }
+
+    .chart-wrap { position: relative; height: 310px; margin-top: 10px; }
+
+    .calc-group { margin-bottom: 12px; }
+    .calc-group label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 5px; }
+    .calc-group input, .calc-group select { width: 100%; }
+    .calc-result {
+      background: var(--gold-dim);
+      border: 1px solid rgba(245, 185, 66, 0.35);
+      border-radius: 12px;
+      padding: 14px;
+      margin-top: 12px;
+      text-align: center;
+    }
+    .calc-result .val { font-size: 1.6rem; font-weight: 700; color: var(--gold); direction: ltr; }
+
+    .api-box {
+      margin-top: 20px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="brand-icon">Au</div>
+        <div>
+          <h1>راصد أسعار الذهب المباشر</h1>
+          <p>تحديث لحظي بالثانية — عالمي ومحلي (الأردن)</p>
+        </div>
+      </div>
+
+      <div class="status-bar">
+        <div class="live-badge"><span class="dot"></span> <span id="modeLabel">بث تجريبي حي (كل ثانية)</span></div>
+        <select id="currencySelect">
+          <option value="JOD">الدينار الأردني (JOD)</option>
+          <option value="USD">الدولار الأمريكي (USD)</option>
+        </select>
+        <span id="clock" style="color: var(--muted); font-size: 0.85rem; direction: ltr;">--:--:--</span>
+      </div>
+    </header>
+
+    <!-- السعر العالمي للأونصة -->
+    <section class="grid-hero">
+      <div class="card" id="cardOunce">
+        <div class="label">سعر أونصة الذهب عالمياً (XAU)</div>
+        <div class="price-main" id="ouncePrice">--</div>
+        <div class="delta" id="ounceDelta">بانتظار أول قراءة...</div>
+      </div>
+
+      <div class="card">
+        <div class="label">أعلى سعر في الجلسة (High)</div>
+        <div class="price-main" id="highPrice" style="font-size: 1.65rem; color: var(--up);">--</div>
+        <div class="delta" style="color: var(--muted);">منذ فتح الصفحة</div>
+      </div>
+
+      <div class="card">
+        <div class="label">أدنى سعر في الجلسة (Low)</div>
+        <div class="price-main" id="lowPrice" style="font-size: 1.65rem; color: var(--down);">--</div>
+        <div class="delta" style="color: var(--muted);">منذ فتح الصفحة</div>
+      </div>
+    </section>
+
+    <!-- أسعار العيارات للغرام الواحد -->
+    <section class="karat-grid">
+      <div class="card" id="card24">
+        <div class="karat-title"><span>ذهب عيار 24</span><span class="pill">999.9</span></div>
+        <div class="karat-price" id="k24">--</div>
+      </div>
+      <div class="card" id="card21">
+        <div class="karat-title"><span>ذهب عيار 21</span><span class="pill">875</span></div>
+        <div class="karat-price" id="k21">--</div>
+      </div>
+      <div class="card" id="card18">
+        <div class="karat-title"><span>ذهب عيار 18</span><span class="pill">750</span></div>
+        <div class="karat-price" id="k18">--</div>
+      </div>
+      <div class="card" id="card14">
+        <div class="karat-title"><span>ذهب عيار 14</span><span class="pill">585</span></div>
+        <div class="karat-price" id="k14">--</div>
+      </div>
+    </section>
+
+    <!-- الرسم البياني + الحاسبة -->
+    <section class="main-split">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h3 style="font-size:1rem;">الحركة المباشرة للأونصة (آخر 60 ثانية)</h3>
+          <span style="font-size:0.8rem; color:var(--muted);">XAU / <span id="chartCurrLabel">JOD</span></span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="goldChart"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="font-size:1rem; margin-bottom:14px;">حاسبة الذهب الفورية</h3>
+        <div class="calc-group">
+          <label>الوزن (بالغرام)</label>
+          <input type="number" id="calcWeight" value="10" min="0.1" step="0.1" />
+        </div>
+        <div class="calc-group">
+          <label>العيار</label>
+          <select id="calcKarat">
+            <option value="24">عيار 24</option>
+            <option value="21" selected>عيار 21</option>
+            <option value="18">عيار 18</option>
+            <option value="14">عيار 14</option>
+          </select>
+        </div>
+        <div class="calc-group">
+          <label>المصنعية (اختياري للغرام الواحد)</label>
+          <input type="number" id="calcFee" value="0" min="0" step="0.5" />
+        </div>
+        <div class="calc-result">
+          <div style="font-size:0.85rem; color:var(--muted); margin-bottom:4px;">القيمة الإجمالية المقدّرة</div>
+          <div class="val" id="calcTotal">--</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ربط API حقيقي -->
+    <div class="card api-box">
+      <div>
+        <strong>الربط الحقيقي بالبيانات:</strong> ضع مفتاحك من
+        <code style="color:var(--gold);">GoldAPI.io</code> للانتقال من البث التجريبي إلى الأسعار الحقيقية.
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <input type="password" id="apiKeyInput" placeholder="أدخل x-access-token" />
+        <button class="primary" onclick="connectLiveAPI()">تفعيل البث الحقيقي</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GRAMS_PER_OUNCE = 31.1034768;
+    const USD_TO_JOD = 0.709;
+
+    // السعر الأساسي الابتدائي للأونصة بالدولار (للمحاكاة الحية)
+    let ounceUSD = 2650.00;
+    let prevOunceUSD = ounceUSD;
+    let highUSD = ounceUSD;
+    let lowUSD = ounceUSD;
+    let useLiveAPI = false;
+    let apiKey = "";
+
+    const currencySelect = document.getElementById('currencySelect');
+    const clockEl = document.getElementById('clock');
+
+    // إعداد الرسم البياني
+    const ctx = document.getElementById('goldChart').getContext('2d');
+    const labels = [];
+    const dataPoints = [];
+
+    const goldChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [{
+          label: 'سعر الأونصة',
+          data: dataPoints,
+          borderColor: '#f5b942',
+          backgroundColor: 'rgba(245, 185, 66, 0.10)',
+          borderWidth: 2,
+          pointRadius: 0,
+          tension: 0.25,
+          fill: true
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 250 },
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: '#8b9bb4', maxTicksLimit: 8 }, grid: { color: 'rgba(255,255,255,0.04)' } },
+          y: { ticks: { color: '#8b9bb4' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+        }
+      }
+    });
+
+    function getRate() {
+      return currencySelect.value === 'JOD' ? USD_TO_JOD : 1;
+    }
+
+    function fmt(val, digits = 2) {
+      return `${val.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })} ${currencySelect.value}`;
+    }
+
+    function flashCard(id, isUp) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('flash-up', 'flash-down');
+      void el.offsetWidth;
+      el.classList.add(isUp ? 'flash-up' : 'flash-down');
+      setTimeout(() => el.classList.remove('flash-up', 'flash-down'), 500);
+    }
+
+    function updateUI() {
+      const rate = getRate();
+      const ounceVal = ounceUSD * rate;
+      const diff = (ounceUSD - prevOunceUSD) * rate;
+      const pct = prevOunceUSD ? ((ounceUSD - prevOunceUSD) / prevOunceUSD) * 100 : 0;
+      const isUp = ounceUSD >= prevOunceUSD;
+
+      document.getElementById('ouncePrice').textContent = fmt(ounceVal);
+      document.getElementById('highPrice').textContent = fmt(highUSD * rate);
+      document.getElementById('lowPrice').textContent = fmt(lowUSD * rate);
+      document.getElementById('chartCurrLabel').textContent = currencySelect.value;
+
+      const deltaEl = document.getElementById('ounceDelta');
+      deltaEl.className = `delta ${isUp ? 'up' : 'down'}`;
+      deltaEl.textContent = `${isUp ? '▲' : '▼'} ${diff >= 0 ? '+' : ''}${diff.toFixed(2)} (${pct >= 0 ? '+' : ''}${pct.toFixed(3)}%)`;
+
+      // حساب العيارات للغرام الواحد
+      const g24 = ounceVal / GRAMS_PER_OUNCE;
+      const g21 = g24 * (21 / 24);
+      const g18 = g24 * (18 / 24);
+      const g14 = g24 * (14 / 24);
+
+      document.getElementById('k24').textContent = fmt(g24);
+      document.getElementById('k21').textContent = fmt(g21);
+      document.getElementById('k18').textContent = fmt(g18);
+      document.getElementById('k14').textContent = fmt(g14);
+
+      if (ounceUSD !== prevOunceUSD) {
+        flashCard('cardOunce', isUp);
+        flashCard('card24', isUp);
+        flashCard('card21', isUp);
+      }
+
+      // تحديث الحاسبة
+      const weight = parseFloat(document.getElementById('calcWeight').value) || 0;
+      const karat = parseInt(document.getElementById('calcKarat').value, 10);
+      const fee = parseFloat(document.getElementById('calcFee').value) || 0;
+      const gramPrice = g24 * (karat / 24);
+      document.getElementById('calcTotal').textContent = fmt((gramPrice + fee) * weight);
+
+      // تحديث الرسم البياني
+      const nowStr = new Date().toLocaleTimeString('en-GB');
+      clockEl.textContent = nowStr;
+      labels.push(nowStr);
+      dataPoints.push(Number(ounceVal.toFixed(2)));
+      if (labels.length > 60) {
+        labels.shift();
+        dataPoints.shift();
+      }
+      goldChart.update();
+    }
+
+    async function fetchRealGoldPrice() {
+      try {
+        const res = await fetch('https://www.goldapi.io/api/XAU/USD', {
+          headers: { 'x-access-token': apiKey, 'Content-Type': 'application/json' }
+        });
+        if (!res.ok) throw new Error('فشل جلب السعر');
+        const data = await res.json();
+        prevOunceUSD = ounceUSD;
+        ounceUSD = data.price;
+        if (ounceUSD > highUSD) highUSD = ounceUSD;
+        if (ounceUSD < lowUSD) lowUSD = ounceUSD;
+        updateUI();
+      } catch (e) {
+        document.getElementById('modeLabel').textContent = 'تعذر الاتصال بـ API — عودة للمحاكاة';
+        useLiveAPI = false;
+      }
+    }
+
+    function simulateTick() {
+      prevOunceUSD = ounceUSD;
+      const change = (Math.random() - 0.495) * 1.6; // تذبذب واقعي
+      ounceUSD = Math.max(1500, ounceUSD + change);
+      if (ounceUSD > highUSD) highUSD = ounceUSD;
+      if (ounceUSD < lowUSD) lowUSD = ounceUSD;
+      updateUI();
+    }
+
+    function connectLiveAPI() {
+      const val = document.getElementById('apiKeyInput').value.trim();
+      if (!val) return alert('الرجاء إدخال مفتاح API أولاً');
+      apiKey = val;
+      useLiveAPI = true;
+      document.getElementById('modeLabel').textContent = 'بث حقيقي (كل 10 ثوانٍ لحماية الحد المجاني)';
+      fetchRealGoldPrice();
+    }
+
+    currencySelect.addEventListener('change', () => {
+      dataPoints.length = 0;
+      labels.length = 0;
+      updateUI();
+    });
+    ['calcWeight', 'calcKarat', 'calcFee'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updateUI);
+    });
+
+    // التشغيل الفوري
+    updateUI();
+    setInterval(() => {
+      if (!useLiveAPI) simulateTick();
+    }, 1000);
+
+    // عند تفعيل API الحقيقي: استعلام كل 10 ثوانٍ لتجنب استهلاك الباقة المجانية بسرعة
+    setInterval(() => {
+      if (useLiveAPI) fetchRealGoldPrice();
+    }, 10000);
+  </script>
+</body>
+</html>
